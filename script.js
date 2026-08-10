@@ -572,6 +572,7 @@ async function init() {
     updateThemeButton();
 
     updateUI();
+    openLessonFromURL();
 
 }
 
