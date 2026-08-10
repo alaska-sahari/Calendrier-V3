@@ -3635,128 +3635,195 @@ function escapeAttribute(
 console.log(
     "English 4MS — Chapter 1 loaded successfully."
 );
+
+
+
+
+
+
+
+
+
+
 function openLessonFromURL() {
 
-    const params =
-        new URLSearchParams(
-            window.location.search
-        );
+    const params = new URLSearchParams(
+        window.location.search
+    );
 
     const chapter =
-        params.get("chapter");
+        params.get("chapter") || "chapter1";
 
     const lessonId =
         params.get("lesson");
 
-
-    if (!chapter || !lessonId) {
+    if (!lessonId) {
         return;
     }
 
+    if (!CONFIG.CHAPTERS.includes(chapter)) {
+        return;
+    }
 
-    if (
-        !CONFIG.CHAPTERS.includes(
+    const chapterData =
+        AppState.data[chapter];
+
+    if (!chapterData) {
+        console.warn(
+            "Chapter data not loaded:",
             chapter
-        )
-    ) {
+        );
         return;
     }
-
 
     const lessons =
-        AppState.data[chapter]?.lessons || [];
+        Array.isArray(chapterData.lessons)
+            ? chapterData.lessons
+            : [];
 
+    let index = lessons.findIndex(
+        (lesson, lessonIndex) => {
 
-    const index =
-        lessons.findIndex(
-
-            (lesson, lessonIndex) =>
-
+            const id =
                 getLessonId(
                     lesson,
                     lessonIndex
-                ) === String(lessonId)
+                );
 
-        );
+            return String(id) === String(lessonId);
+        }
+    );
 
+    /*
+     * دعم الروابط التي تستخدم رقم النص
+     * مثل:
+     * ?chapter=chapter1&lesson=1
+     */
+    if (
+        index === -1 &&
+        /^\d+$/.test(lessonId)
+    ) {
 
+        const number =
+            Number(lessonId);
+
+        if (
+            number >= 1 &&
+            number <= lessons.length
+        ) {
+
+            index = number - 1;
+
+        } else if (
+            number >= 0 &&
+            number < lessons.length
+        ) {
+
+            index = number;
+
+        }
+    }
+
+    /*
+     * إذا لم نجد النص
+     */
     if (index === -1) {
 
         console.warn(
-            "Lesson from URL not found:",
-            chapter,
+            "Lesson not found:",
             lessonId
+        );
+
+        console.log(
+            "Available lessons:",
+            lessons.map(
+                (lesson, i) => ({
+                    index: i,
+                    id: getLessonId(
+                        lesson,
+                        i
+                    ),
+                    title: lesson.title
+                })
+            )
         );
 
         return;
     }
 
-
-    /* تحديد الفصل */
-
+    /*
+     * تحديد الفصل
+     */
     AppState.currentChapter =
         chapter;
 
-
-    /* تحديد الدرس */
-
+    /*
+     * تحديد النص
+     */
     AppState.currentLessonIndex =
         index;
-
 
     AppState.currentLesson =
         lessons[index];
 
-
-    /* إلغاء البحث والمفضلة */
-
+    /*
+     * إلغاء البحث والمفضلة
+     */
     AppState.searchQuery =
         "";
 
     AppState.showFavoritesOnly =
         false;
 
+    if (DOM.searchInput) {
 
-    /* حفظ آخر درس */
+        DOM.searchInput.value =
+            "";
 
+    }
+
+    /*
+     * حفظ آخر نص
+     */
     saveStorage();
 
     saveLastLesson(
         getLessonId(
             AppState.currentLesson,
             index
-        ),
-        chapter
+        )
     );
 
-
-    /* تحديث الواجهة */
-
+    /*
+     * تحديث الواجهة
+     */
     updateActiveChapter();
 
     renderLessons();
 
-
-    /* فتح Reader */
-
+    /*
+     * فتح القارئ
+     */
     renderReader();
-
 
     DOM.readerModal?.classList.remove(
         "hidden"
     );
 
-
     document.body.style.overflow =
         "hidden";
 
-
-    /* تنظيف الرابط */
-
+    /*
+     * تنظيف الرابط بعد الفتح
+     */
     window.history.replaceState(
         {},
         document.title,
         window.location.pathname
     );
 
+    console.log(
+        "Lesson opened:",
+        AppState.currentLesson
+    );
 }
